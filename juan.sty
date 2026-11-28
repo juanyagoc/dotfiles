@@ -1,0 +1,575 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%                                                                       %%
+%%   juan.sty  --  estilo LaTeX personal                                 %%
+%%   Ejercicios de clase y preprints de investigacion (pdflatex)         %%
+%%                                                                       %%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+% Inspirado en la configuracion de Evan Chen y Tony Zhang.
+% Para aplicar cambios en este fichero:   sudo mktexlsr
+% Para comprobar cual se carga:           kpsewhich juan.sty
+%
+% USO
+%   \documentclass[11pt]{scrartcl}   % o scrreprt / scrbook (modo KOMA)
+%   \usepackage[<opciones>]{juan}    % cargalo ANTES que el resto de paquetes
+%
+% OPCIONES (todas opcionales)
+%   spanish        Idioma principal: espanol (por defecto).
+%   english        Idioma principal: ingles (para los preprints).
+%                  El idioma fija los nombres de los entornos (Teorema/Theorem...).
+%                  Si necesitas varios idiomas, carga babel ANTES que juan
+%                  (juan lo detecta y no lo vuelve a cargar).
+%   fancytheorems  Teoremas en marco negro; definiciones y ejemplos en cajas de color.
+%   fancyproofs    Demostraciones con barra lateral gris.
+%   noindent       Sin sangria; separacion entre parrafos de media linea.
+%   nokoma         Desactiva cabeceras y titulos de KOMA-Script (se activa
+%                  solo si la clase es scrartcl/scrreprt/scrbook).
+%   spacious       Interlineado 1.3 (como el de my_conf.sty).
+%   esint          Carga esint (\oiint y otras integrales).
+%   imagepath      \graphicspath{{images/}{figures/}}.
+%   notikz         No carga TikZ.
+%   noasymptote    No carga asymptote.
+%
+% COMANDOS NUEVOS (modo KOMA)
+%   \headauthor{...}  Autor de la cabecera (por defecto: Juan Yago Castells).
+%   \headtitle{...}   Titulo corto de la cabecera (por defecto: \title,
+%                     sin \thanks ni saltos de linea; vacio si no hay \title).
+%
+% ENTORNOS
+%   theorem lemma fact proposition corollary claim axiomthm   (marco negro)
+%   definition axiom law                                      (cajas "definition")
+%   example question                                          (cajas "example")
+%   conjecture answer case exercise problem joke remark notation
+%   Cada uno tiene version con asterisco (sin numerar); todos comparten el
+%   contador de "theorem". Ademas: proof, aside, notas.
+%
+% NOTA: este fichero NO carga physics, framed, titlesec ni fancyhdr:
+%   physics choca con \abs, \norm, \dd, \var...; a framed lo sustituyen
+%   mdframed/tcolorbox; a titlesec y fancyhdr los sustituye KOMA-Script.
+
+\NeedsTeXFormat{LaTeX2e}[2020/02/02]
+\ProvidesPackage{juan}[2026/11/24 v0.3 My style (preprints & exercises)]
+
+% ----------------------------------------------------------------------
+% Opciones
+% ----------------------------------------------------------------------
+\newif\ifjuanfancyproofs\juanfancyproofsfalse
+\newif\ifjuanfancytheorems\juanfancytheoremsfalse
+\newif\ifjuannoindent\juannoindentfalse
+\newif\ifjuannokoma\juannokomafalse
+\newif\ifjuanspacious\juanspaciousfalse
+\newif\ifjuanesint\juanesintfalse
+\newif\ifjuanimagepath\juanimagepathfalse
+\newif\ifjuantikz\juantikztrue
+\newif\ifjuanasy\juanasytrue
+
+\def\juan@lang{spanish}
+\DeclareOption{spanish}{\def\juan@lang{spanish}}
+\DeclareOption{english}{\def\juan@lang{english}}
+\DeclareOption{fancyproofs}{\juanfancyproofstrue}
+\DeclareOption{fancytheorems}{\juanfancytheoremstrue}
+\DeclareOption{noindent}{\juannoindenttrue}
+\DeclareOption{nokoma}{\juannokomatrue}
+\DeclareOption{spacious}{\juanspacioustrue}
+\DeclareOption{esint}{\juanesinttrue}
+\DeclareOption{imagepath}{\juanimagepathtrue}
+\DeclareOption{notikz}{\juantikzfalse}
+\DeclareOption{noasymptote}{\juanasyfalse}
+\ProcessOptions\relax
+
+% ----------------------------------------------------------------------
+% Modo KOMA: solo si la clase es de KOMA-Script y no se pidio "nokoma".
+% Con cualquier otra clase (article, amsart...) se omite lo de KOMA
+% en lugar de fallar.
+% ----------------------------------------------------------------------
+\newif\ifjuan@iskoma\juan@iskomafalse
+\@ifclassloaded{scrartcl}{\juan@iskomatrue}{}
+\@ifclassloaded{scrreprt}{\juan@iskomatrue}{}
+\@ifclassloaded{scrbook}{\juan@iskomatrue}{}
+\newif\ifjuankoma\juankomafalse
+\ifjuan@iskoma\ifjuannokoma\else\juankomatrue\fi\fi
+
+\RequirePackage{iftex}
+\RequirePackage{etoolbox}
+\ifjuankoma\RequirePackage{scrhack}\fi
+
+% ----------------------------------------------------------------------
+% Fuentes, idioma y tipografia
+% ----------------------------------------------------------------------
+\ifPDFTeX
+  \RequirePackage[T1]{fontenc}   % acentos y guiones correctos al copiar/buscar
+  \RequirePackage{lmodern}       % Latin Modern vectorial en T1
+\fi
+% Si cargaste babel antes que juan (otros idiomas), se respeta.
+% En espanol, babel sustituye \@seccntformat y con ello se pierde el formato
+% de KOMA para los numeros de seccion (\S1 en morado): es-nosectiondot lo evita.
+% (La opcion es-... debe ir detras del idioma en la lista de babel.)
+\@ifpackageloaded{babel}{}{%
+  \edef\juan@babelopts{\juan@lang}%
+  \ifjuankoma
+    \ifdefstring{\juan@lang}{spanish}{\def\juan@babelopts{spanish,es-nosectiondot}}{}%
+  \fi
+  \expandafter\RequirePackage\expandafter[\juan@babelopts]{babel}}
+\RequirePackage{microtype}
+
+% ----------------------------------------------------------------------
+% Nombres dependientes del idioma
+% Los nombres de los entornos de teorema los fija la opcion spanish/english
+% (amsthm los guarda al definirlos). \proofname, \tablename y el texto de
+% \blankpage si siguen a \selectlanguage en documentos multilingues.
+% ----------------------------------------------------------------------
+\newcommand*\juan@setnames@spanish{%
+  \def\juan@n@theorem{Teorema}%
+  \def\juan@n@lemma{Lema}%
+  \def\juan@n@fact{Hecho}%
+  \def\juan@n@proposition{Proposición}%
+  \def\juan@n@corollary{Corolario}%
+  \def\juan@n@claim{Afirmación}%
+  \def\juan@n@example{Ejemplo}%
+  \def\juan@n@definition{Definición}%
+  \def\juan@n@axiom{Axioma}%
+  \def\juan@n@law{Ley}%
+  \def\juan@n@conjecture{Conjetura}%
+  \def\juan@n@answer{Respuesta}%
+  \def\juan@n@case{Caso}%
+  \def\juan@n@exercise{Ejercicio}%
+  \def\juan@n@problem{Problema}%
+  \def\juan@n@question{Cuestión}%
+  \def\juan@n@joke{Broma}%
+  \def\juan@n@notation{Notación}%
+  \def\juan@n@remark{Observación}%
+  \def\juan@n@note{Nota}%
+  \def\juan@n@blankpage{Página intencionalmente en blanco.}%
+  \def\proofname{Demostración}%
+  \def\tablename{Tabla}%
+}
+\newcommand*\juan@setnames@english{%
+  \def\juan@n@theorem{Theorem}%
+  \def\juan@n@lemma{Lemma}%
+  \def\juan@n@fact{Fact}%
+  \def\juan@n@proposition{Proposition}%
+  \def\juan@n@corollary{Corollary}%
+  \def\juan@n@claim{Claim}%
+  \def\juan@n@example{Example}%
+  \def\juan@n@definition{Definition}%
+  \def\juan@n@axiom{Axiom}%
+  \def\juan@n@law{Law}%
+  \def\juan@n@conjecture{Conjecture}%
+  \def\juan@n@answer{Answer}%
+  \def\juan@n@case{Case}%
+  \def\juan@n@exercise{Exercise}%
+  \def\juan@n@problem{Problem}%
+  \def\juan@n@question{Question}%
+  \def\juan@n@joke{Joke}%
+  \def\juan@n@notation{Notation}%
+  \def\juan@n@remark{Remark}%
+  \def\juan@n@note{Note}%
+  \def\juan@n@blankpage{This page intentionally left blank.}%
+  \def\proofname{Proof}%
+}
+% 1) Valores iniciales (los usan las definiciones de teoremas de abajo).
+\csname juan@setnames@\juan@lang\endcsname
+% 2) Re-aplicarlos tras babel, que reinicia \proofname, \tablename...
+\AtBeginDocument{\csname juan@setnames@\juan@lang\endcsname}
+% 3) Y al cambiar el idioma activo con \selectlanguage.
+\@ifundefined{captionsspanish}{}{\addto\captionsspanish{\juan@setnames@spanish}}
+\@ifundefined{captionsenglish}{}{\addto\captionsenglish{\juan@setnames@english}}
+
+% ----------------------------------------------------------------------
+% Pagina
+% ----------------------------------------------------------------------
+\RequirePackage[margin=2.5cm,headheight=15pt,headsep=0.7cm,footskip=1.3cm]{geometry}
+
+\ifjuannoindent
+  \ifjuankoma
+    \KOMAoptions{parskip=half}
+  \else
+    \RequirePackage[skip=0.5\baselineskip plus 2pt]{parskip}
+  \fi
+\fi
+\ifjuanspacious
+  \RequirePackage{setspace}
+  \setstretch{1.3}
+\fi
+
+% ----------------------------------------------------------------------
+% Paquetes
+% ----------------------------------------------------------------------
+% Las opciones de xcolor se pasan antes de cualquier carga (TikZ, tcolorbox
+% e hyperref lo cargan por dentro): evita "Option clash for package xcolor".
+\PassOptionsToPackage{svgnames,dvipsnames,table}{xcolor}
+\RequirePackage{xcolor}
+
+% Matematicas (amsthm ANTES que thmtools)
+\RequirePackage{mathtools}   % ya carga amsmath
+\RequirePackage{amssymb}
+\RequirePackage{amsthm}
+\RequirePackage{thmtools}
+\RequirePackage{mathrsfs}    % \mathscr
+\RequirePackage{dsfont}      % \mathds
+\RequirePackage{bbm}         % \mathbbm
+\ifjuanesint\RequirePackage{esint}\fi
+
+% Texto y listas
+\RequirePackage{ragged2e}
+\RequirePackage[shortlabels]{enumitem}  % \begin{enumerate}[(a)]
+\RequirePackage{etoolbox}
+
+% Graficos y flotantes
+\RequirePackage{graphicx}
+\ifjuanimagepath
+  \graphicspath{{images/}{figures/}}
+\fi
+\RequirePackage{float}                   % [H]
+\RequirePackage{wrapfig}
+\RequirePackage{multicol}
+\RequirePackage{caption}
+\captionsetup{font=footnotesize,labelfont=bf}
+
+% Cajas
+\RequirePackage{tcolorbox}
+\tcbuselibrary{breakable}
+\tcbset{
+  cleanbox/.style={
+    sharp corners,
+    boxrule=0pt,
+    colback=gray!10,
+    colframe=white,
+    boxsep=5pt,
+    left=5pt, right=5pt, top=5pt, bottom=5pt,
+    before skip=10pt, after skip=10pt
+  }
+}
+\RequirePackage{mdframed}
+
+% Figuras
+\ifjuantikz
+  \RequirePackage{tikz}
+  % "babel": evita que los atajos de babel (< > en espanol) rompan flechas
+  % como ->, <- o >=stealth dentro de tikzpicture.
+  \usetikzlibrary{automata,positioning,babel}
+\fi
+\ifjuanasy
+  \RequirePackage{asymptote}
+  \begin{asydef}
+      settings.tex="pdflatex";
+      settings.outformat="pdf";
+  \end{asydef}
+\fi
+
+% Unidades, citas y bibliografia
+\RequirePackage{siunitx}
+\RequirePackage[autostyle]{csquotes}     % comillas segun el idioma de babel
+\RequirePackage[natbibapa]{apacite}
+
+% hyperref va casi al final (norma general)
+\RequirePackage[colorlinks=true,unicode=true,breaklinks=true]{hyperref}
+\hypersetup{urlcolor=RoyalBlue,linkcolor=RoyalBlue,citecolor=RoyalBlue}
+
+% ----------------------------------------------------------------------
+% Macros pequenas
+% ----------------------------------------------------------------------
+\newcommand{\vocab}[1]{\textbf{\color{blue} #1}} % palabras resaltadas
+\newcommand{\blankpage}{% pagina en blanco
+  \thispagestyle{empty}%
+  \vspace*{\fill}%
+  \begin{center}
+    \textcolor{black!15}{\textit{\juan@n@blankpage}}
+  \end{center}
+  \vspace*{\fill}%
+  \clearpage}
+\DeclarePairedDelimiter\abs{\lvert}{\rvert}     % valor absoluto
+\DeclarePairedDelimiter\paren{(}{)}             % parentesis
+\DeclarePairedDelimiter\curlb{\lbrace}{\rbrace} % llaves
+\DeclarePairedDelimiter\norm{\lVert}{\rVert}    % norma; \norm*{..} se autoajusta
+
+% ----------------------------------------------------------------------
+% Titulo (KOMA)
+% ----------------------------------------------------------------------
+\ifjuankoma
+  \addtokomafont{subtitle}{\Large}
+  \setkomafont{author}{\Large}
+  \setkomafont{date}{\normalsize}
+\fi
+
+% ----------------------------------------------------------------------
+% Teoremas
+% ----------------------------------------------------------------------
+\definecolor{examplebg}{HTML}{FEF2F1}
+\definecolor{examplefg}{HTML}{874120}
+\definecolor{definitionbg}{HTML}{F2F8F5}
+\definecolor{definitionfg}{HTML}{00A190}
+\definecolor{proofbg}{HTML}{F7F7F7}
+\definecolor{prooffg}{HTML}{808080}
+
+\ifjuannoindent
+  \mdfsetup{
+    skipabove=0.8\baselineskip,
+    skipbelow=0.3\baselineskip,
+    innerbottommargin=8pt,
+    hidealllines=true
+  }
+\else
+  \mdfsetup{
+    skipabove=0.5\baselineskip,
+    skipbelow=0.5\baselineskip,
+    innertopmargin=5pt,
+    innerbottommargin=8pt,
+    hidealllines=true
+  }
+\fi
+
+% Simbolo de fin de demostracion (el de my_conf.sty)
+\renewcommand*{\qedsymbol}{\ensuremath{\blacksquare}}
+
+% Numeracion de ecuaciones por seccion (como my_conf.sty)
+\numberwithin{equation}{section}
+
+% Demostraciones
+\mdfdefinestyle{mdproofbox}{
+  skipabove=0.4\baselineskip,
+  skipbelow=0.3\baselineskip,
+  backgroundcolor=proofbg,
+  linecolor=prooffg,
+  linewidth=1.5pt,
+  topline=false,
+  innerbottommargin=6pt,
+  rightline=false,
+  bottomline=false,
+  leftline=true
+}
+\ifjuanfancyproofs
+  \surroundwithmdframed[style=mdproofbox]{proof}
+\else
+  \AtBeginEnvironment{proof}{\vspace{-0.5\baselineskip}}
+\fi
+
+% Estilos de caja
+\declaretheoremstyle[
+  headfont=\sffamily\bfseries\color{examplefg},
+  mdframed={backgroundcolor=examplebg, nobreak=false},
+  headpunct={\\[3pt]},
+  postheadspace={3pt}
+]{thmexamplebox}
+\declaretheoremstyle[
+  headfont=\sffamily\bfseries\color{definitionfg},
+  mdframed={backgroundcolor=definitionbg},
+  headpunct={\\[3pt]},
+  postheadspace={3pt}
+]{thmdefinitionbox}
+
+% Teoremas: marco negro sencillo, cabecera en negrita sin punto y cuerpo recto.
+% Se define con amsthm y se envuelve con tcolorbox (\tcolorboxenvironment);
+% breakable permite partir la caja entre paginas.
+\newtheoremstyle{juanframed}
+  {0pt}         % espacio superior (lo gestiona tcolorbox)
+  {0pt}         % espacio inferior (lo gestiona tcolorbox)
+  {\normalfont} % cuerpo en redonda, no cursiva
+  {}            % sangria
+  {\bfseries}   % cabecera en negrita
+  {}            % sin punto tras el numero
+  {5pt}         % espacio entre la cabecera y el texto
+  {}            % cabecera estandar: Nombre Numero (Nota)
+\tcbset{
+  juanframedbox/.style={
+    sharp corners,
+    colback=white,
+    colframe=black,
+    boxrule=0.8pt,
+    left=10pt, right=10pt, top=8pt, bottom=8pt,
+    before skip=12pt, after skip=12pt,
+    breakable
+  }
+}
+
+% \juan@newthm{entorno}{caja: theorem|definition|example}{estilo amsthm}{nombre}
+%   Crea "entorno" (numerado, contador de theorem) y "entorno*" (sin numerar).
+%   Con fancytheorems: grupo theorem = marco negro (amsthm + tcolorbox);
+%   definition y example = cajas de color (thmtools + mdframed).
+%   Sin fancytheorems: estilos estandar de amsthm.
+%   Un unico sitio para ambos modos: asi el conjunto de entornos es el mismo.
+\newcommand*\juan@newthm[4]{%
+  \ifjuanfancytheorems
+    \ifstrequal{#2}{theorem}
+      {\theoremstyle{juanframed}%
+       \newtheorem{#1}[theorem]{#4}%
+       \newtheorem*{#1*}{#4}%
+       \tcolorboxenvironment{#1}{juanframedbox}%
+       \tcolorboxenvironment{#1*}{juanframedbox}}
+      {\declaretheorem[style=thm#2box,name={#4},sibling=theorem]{#1}%
+       \declaretheorem[style=thm#2box,name={#4},numbered=no]{#1*}}%
+  \else
+    \theoremstyle{#3}%
+    \newtheorem{#1}[theorem]{#4}%
+    \newtheorem*{#1*}{#4}%
+  \fi}
+
+% theorem es la base del contador
+\ifjuanfancytheorems
+  \theoremstyle{juanframed}
+  \newtheorem{theorem}{\juan@n@theorem}[section]
+  \newtheorem*{theorem*}{\juan@n@theorem}
+  \tcolorboxenvironment{theorem}{juanframedbox}
+  \tcolorboxenvironment{theorem*}{juanframedbox}
+\else
+  \theoremstyle{plain}
+  \newtheorem{theorem}{\juan@n@theorem}[section]
+  \newtheorem*{theorem*}{\juan@n@theorem}
+\fi
+
+\juan@newthm{lemma}      {theorem}   {plain}     {\juan@n@lemma}
+\juan@newthm{fact}       {theorem}   {plain}     {\juan@n@fact}
+\juan@newthm{proposition}{theorem}   {plain}     {\juan@n@proposition}
+\juan@newthm{corollary}  {theorem}   {plain}     {\juan@n@corollary}
+\juan@newthm{claim}      {theorem}   {plain}     {\juan@n@claim}
+\juan@newthm{axiomthm}   {theorem}   {plain}     {\juan@n@axiom}
+\juan@newthm{definition} {definition}{definition}{\juan@n@definition}
+\juan@newthm{axiom}      {definition}{definition}{\juan@n@axiom}
+\juan@newthm{law}        {definition}{definition}{\juan@n@law}
+\juan@newthm{example}    {example}   {definition}{\juan@n@example}
+\juan@newthm{question}   {example}   {definition}{\juan@n@question}
+
+% Sin caja en ningun modo (contador de theorem)
+\theoremstyle{definition}
+\newtheorem{conjecture}[theorem]{\juan@n@conjecture}
+\newtheorem{answer}[theorem]{\juan@n@answer}
+\newtheorem{case}[theorem]{\juan@n@case}
+\newtheorem{exercise}[theorem]{\juan@n@exercise}
+\newtheorem{problem}[theorem]{\juan@n@problem}
+\newtheorem*{conjecture*}{\juan@n@conjecture}
+\newtheorem*{answer*}{\juan@n@answer}
+\newtheorem*{case*}{\juan@n@case}
+\newtheorem*{exercise*}{\juan@n@exercise}
+\newtheorem*{problem*}{\juan@n@problem}
+\newtheorem*{joke*}{\juan@n@joke}
+
+% Observaciones: estilo "remark" de amsthm (cabecera en cursiva)
+\theoremstyle{remark}
+\newtheorem*{remark}{\juan@n@remark}
+\newtheorem*{notation}{\juan@n@notation}
+\newtheorem*{remark*}{\juan@n@remark}
+\newtheorem*{notation*}{\juan@n@notation}
+\theoremstyle{plain}
+
+% ----------------------------------------------------------------------
+% Cabeceras y titulos de seccion (KOMA)
+% ----------------------------------------------------------------------
+\ifjuankoma
+  % singlespacing: cabecera y pie con interlineado simple aunque se use
+  % "spacious" (si no, KOMA avisa de que \headheight se queda corto).
+  \RequirePackage[headsepline,singlespacing=true]{scrlayer-scrpage}
+  \setkomafont{pageheadfoot}{\normalfont}   % sin cursiva en cabeceras
+  \setkomafont{pagenumber}{\normalfont}
+
+  % \@title sin definir da error "No \title given": se guarda su valor por
+  % defecto para detectarlo y que la cabecera quede vacia en vez de fallar.
+  \let\juan@notitle\@title
+  \newcommand*\headauthor[1]{\gdef\juan@headauthor{#1}}
+  \newcommand*\headtitle[1]{\gdef\juan@headtitle{#1}}
+  \headauthor{Juan Yago Castells}
+  \headtitle{}
+  \newcommand*\juan@headdate{\ifdefempty\@date{}{ (\@date)}}
+  \newcommand*\juan@headtitletext{%
+    \ifdefempty\juan@headtitle
+      {\ifx\@title\juan@notitle\else
+         {\let\thanks\@gobble\let\\\space\@title}%
+       \fi}%
+      {\juan@headtitle}}
+  \ihead{\footnotesize\juan@headauthor\juan@headdate}
+  \chead{}
+  \ohead{\footnotesize\juan@headtitletext}
+  \cfoot{\pagemark}
+
+  % Secciones y capitulos
+  \@ifundefined{chapter}{}{%
+    \addtokomafont{partprefix}{\rmfamily}
+    \renewcommand*{\partformat}{%
+      \color{purple}%
+      \scalebox{2.5}{\thepart}%
+      \enlargethispage{2em}}
+    \addtokomafont{chapterprefix}{\raggedleft}
+    \RedeclareSectionCommand[beforeskip=0.5em]{chapter}
+    \RedeclareSectionCommand[
+      beforeskip=-.5\baselineskip,
+      afterskip=.25\baselineskip]{subsubsection}
+    \renewcommand*{\chapterformat}{\mbox{%
+      \scalebox{1.5}{\chapappifchapterprefix{\nobreakspace}}%
+      \scalebox{2}{\color{purple}\thechapter}%
+      \enskip}}}
+  \renewcommand*{\sectionformat}{\color{purple}\S\thesection\enskip}
+  \renewcommand*{\subsectionformat}{\color{purple}\S\thesubsection\enskip}
+  \renewcommand*{\subsubsectionformat}{\color{purple}\S\thesubsubsection\enskip}
+  \KOMAoptions{numbers=noenddot}
+\fi
+
+% ----------------------------------------------------------------------
+% Entornos varios
+% ----------------------------------------------------------------------
+% Apartado entre dos filas. \noindent evita que la regla se desplace
+% \parindent y sobresalga del margen derecho.
+\newenvironment{aside}[1]{%
+  \par\addvspace{0.5\baselineskip}%
+  \noindent\rule{\linewidth}{0.025cm}\par\nobreak
+  \vspace{-0.9\baselineskip}%
+  \subsection*{#1}}
+{\par\noindent\rule{\linewidth}{0.025cm}\par\addvspace{0.5\baselineskip}}
+
+% Nota destacada (de my_conf.sty); titulo opcional: \begin{notas}[Aviso]
+\newtcolorbox{notas}[1][\juan@n@note]{%
+  breakable,
+  colback=yellow!10!white,
+  colframe=yellow!50!black,
+  title={#1}}
+
+% ----------------------------------------------------------------------
+% Simbolos matematicos
+% ----------------------------------------------------------------------
+% Conjuntos especiales
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\EE}{\mathbb{E}}
+\newcommand{\GL}{\operatorname{GL}}
+\newcommand{\SL}{\operatorname{SL}}
+\newcommand{\OO}{\operatorname{O}}
+\newcommand{\SO}{\operatorname{SO}}
+\newcommand{\DD}{\mathcal{D}}
+\newcommand{\FF}{\mathcal{F}}
+\newcommand{\BB}{\mathcal{B}}
+\newcommand{\PSL}{\operatorname{PSL}}
+\newcommand{\PGL}{\operatorname{PGL}}
+
+\newcommand{\re}{\operatorname{Re}}
+\newcommand{\im}{\operatorname{Im}}
+
+% Grupos
+\newcommand{\image}{\operatorname{img}}  % imagen
+\newcommand{\kernel}{\operatorname{ker}} % nucleo
+
+% Vectores y matrices
+\newcommand{\vv}[1]{\mathbf{#1}}         % vector en negrita
+\newcommand{\vecspan}{\operatorname{span}}
+
+\newcommand{\dd}{\; \mathrm{d}}          % diferencial en integrales
+
+% Grafos
+\newcommand{\ex}{\operatorname{ex}}
+\newcommand{\GG}{\mathcal{G}}
+\newcommand{\girth}{\operatorname{girth}}
+
+% Probabilidad
+\newcommand{\cov}{\operatorname{Cov}}
+\newcommand{\ii}{\mathbbm{1}}
+\newcommand{\var}{\operatorname{Var}}
+
+% Basicas
+\newcommand{\dg}{^\circ}                 % grado
+\newcommand{\ol}{\overline}              % raya encima
+\newcommand{\comp}{\circ}                % composición
+
+\endinput
+

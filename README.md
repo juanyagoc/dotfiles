@@ -15,13 +15,13 @@ Personal config for terminal, zsh shell and brew tools. With Neovim and [Lazy.nv
 | Tool | Config |
 |---|---|
 | **Alacritty** | Terminal emulator config + themes |
-| **tmux** | Terminal multiplexer config |
+| **Tmux** | Terminal multiplexer config |
 | **Neovim** | LazyVim setup (`init.lua`, `lua/`, `lazy-lock.json`) |
 | **Zsh** | Config lives under `.config/zsh` (uses `ZDOTDIR`). Oh My Zsh is installed officially by `install.sh`; only `custom/` (your plugins, aliases, theme) is versioned here |
-| **fastfetch** | System info on shell startup |
-| **sioyek** | PDF viewer |
+| **Sioyek** | PDF viewer |
 | **Homebrew** | `Brewfile` with all CLI tools and casks |
 | **Fonts** | JuliaMono (Mono, Propo, regular) |
+| **LaTeX style file** | Math focused LaTeX notetaking |
 
 ## Requirements
 
@@ -64,14 +64,15 @@ chmod +x install.sh
 dotfiles/
 ├── .config/
 │   ├── alacritty/
-│   ├── fastfetch/
 │   ├── homebrew/
+│   ├── latexmk/
 │   ├── nvim/           # LazyVim
 │   ├── sioyek/
 │   ├── tmux/
 │   └── zsh/            # .zshrc, .p10k.zsh (ZDOTDIR target)
 ├── Brewfile
 ├── install.sh
+├── juan.sty
 └── README.md
 ```
 
