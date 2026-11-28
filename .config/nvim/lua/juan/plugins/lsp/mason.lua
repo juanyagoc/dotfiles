@@ -17,7 +17,7 @@ return {
     dependencies = { "mason-org/mason.nvim" },
     opts = {
       ensure_installed = {
-        "pyright", -- Python
+        "basedpyright", -- Python
         "jdtls",   -- Java
         "hls",     -- Haskell
         "texlab",  -- LaTeX

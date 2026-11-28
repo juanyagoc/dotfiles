@@ -5,7 +5,7 @@
 #
 # Usage:
 #   cd ~/dotfiles
-#   chmod +x install.sh (execution permission)
+#   chmod +x install.sh (execute permissions)
 #   ./install.sh
 #
 # What it does:
@@ -15,10 +15,10 @@
 #   4. Installs what Homebrew can't provide: Alacritty, Sioyek and
 #      JuliaMono Nerd Font (downloaded from their official GitHub releases)
 #   5. Backs up your current configs before changing anything
-#   6. Creates symlinks from .config/* to the dotfiles repo
+#   6. Creates symlinks from .config/* to the dotfiles repo, and links the
+#      personal LaTeX package juan.sty into the user-level TeX tree (TEXMFHOME)
 #   7. Synchronizes LazyVim plugins in headless mode
 #   8. Clones Powerlevel10k if not already present in oh-my-zsh/custom/themes
-#   9. Changes the default shell to zsh if it isn't already
 #
 set -euo pipefail
 
@@ -29,6 +29,21 @@ DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_SRC="$DOTFILES_DIR/.config"
 CONFIG_DST="$HOME/.config"
 BACKUP_DIR="$HOME/.dotfiles_backup_$(date +%Y%m%d_%H%M%S)"
+TMP_DIR="$(mktemp -d)"
+SUDO_KEEPALIVE_PID=""
+
+# Single, idempotent cleanup: stop the sudo keep-alive, drop the cached sudo
+# credentials and remove temp files. It is also called by hand before the final
+# `exec`, because exec replaces the process and the EXIT trap would never run.
+cleanup() {
+  if [[ -n "$SUDO_KEEPALIVE_PID" ]]; then
+    kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true
+    SUDO_KEEPALIVE_PID=""
+  fi
+  sudo -k 2>/dev/null || true
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
 
 # Colors for messages
 c_info()  { printf "\033[1;34m[INFO]\033[0m %s\n" "$1"; }
@@ -54,21 +69,24 @@ fi
 c_ok "macOS Apple Silicon detected."
 
 c_info "sudo for unattended installation..."
-sudo -v
+if ! sudo -v; then
+  c_err "Administrator access is required (your user must be an admin)."
+  exit 1
+fi
 while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
+SUDO_KEEPALIVE_PID=$!
 
 # ────────────────────────────────────────────────────────────
 # 2. Homebrew
 # ────────────────────────────────────────────────────────────
-if ! command -v brew &>/dev/null; then
+if [[ ! -x /opt/homebrew/bin/brew ]]; then
   c_info "Homebrew not found. Installing (non-interactive)..."
   NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  eval "$(/opt/homebrew/bin/brew shellenv)"
   c_ok "Homebrew installed."
 else
   c_ok "Homebrew is already installed."
-  eval "$(/opt/homebrew/bin/brew shellenv)"
 fi
+eval "$(/opt/homebrew/bin/brew shellenv)"
 
 # ────────────────────────────────────────────────────────────
 # 3. Brewfile
@@ -90,8 +108,6 @@ fi
 APPS_DST="/Applications"
 FONTS_DST="$HOME/Library/Fonts"
 SIOYEK_VERSION="v2.0.0"
-TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
 
 download() {
   curl -fL --retry 3 --progress-bar -o "$2" "$1"
@@ -137,20 +153,10 @@ if [[ -d "$APPS_DST/sioyek.app" || -d "$APPS_DST/Sioyek.app" ]]; then
   c_ok "Sioyek is already installed."
 else
   c_info "Installing Sioyek $SIOYEK_VERSION from GitHub releases..."
-  download "https://github.com/ahrm/sioyek/releases/download/$SIOYEK_VERSION/sioyek-release-mac.zip" "$TMP_DIR/sioyek.zip"
+  download "https://github.com/ahrm/sioyek/releases/download/v2.0.0/sioyek-release-mac.zip" "$TMP_DIR/sioyek.zip"
   unzip -q "$TMP_DIR/sioyek.zip" -d "$TMP_DIR/sioyek"
   install_app_from_dmg "$(find "$TMP_DIR/sioyek" -name '*.dmg' -print -quit)"
   c_ok "Sioyek installed at $INSTALLED_APP."
-
-  # Older Sioyek builds can be Intel-only: make sure Rosetta 2 is there if so
-  SIOYEK_BIN="$(find "$INSTALLED_APP/Contents/MacOS" -type f -perm -u+x -print -quit 2>/dev/null || true)"
-  if [[ -n "$SIOYEK_BIN" ]] && ! lipo -archs "$SIOYEK_BIN" 2>/dev/null | grep -qw arm64; then
-    c_warn "This Sioyek build is Intel-only; it needs Rosetta 2 to run on Apple Silicon."
-    if ! /usr/bin/pgrep -q oahd; then
-      c_info "Installing Rosetta 2..."
-      softwareupdate --install-rosetta --agree-to-license
-    fi
-  fi
 fi
 
 # ---- JuliaMono Nerd Font (Mono variant -> "JuliaMono Nerd Font Mono") ----
@@ -226,8 +232,8 @@ export ZDOTDIR="$HOME/.config/zsh"
 EOF
 
 if [[ -f "$ZSHENV_PATH" ]]; then
-  if grep -qF 'XDG_CONFIG_HOME' "$ZSHENV_PATH"; then
-    c_ok "$HOME/.zshenv already contains XDG variables."
+  if grep -qF 'ZDOTDIR' "$ZSHENV_PATH"; then
+    c_ok "$HOME/.zshenv already defines ZDOTDIR."
   else
     mkdir -p "$BACKUP_DIR"
     cp "$ZSHENV_PATH" "$BACKUP_DIR/.zshenv_$(date +%s)"
@@ -246,17 +252,14 @@ fi
 export ZDOTDIR="$CONFIG_DST/zsh"
 
 # ─────────────────────────────────────────────────────────────────
-# 5c. Oh My Zsh - official installation + versioned custom/ overlay
+# 6c. Oh My Zsh - official installation + versioned custom/ overlay
 # ─────────────────────────────────────────────────────────────────
 OMZ_DST="$CONFIG_DST/oh-my-zsh"
 
 if [[ ! -d "$OMZ_DST" ]]; then
   c_info "Installing Oh My Zsh (official)..."
-  export ZSH="$OMZ_DST"
-  export RUNZSH=no
-  export CHSH=no
-  export KEEP_ZSHRC=yes
-  sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+  ZSH="$OMZ_DST" RUNZSH=no CHSH=no KEEP_ZSHRC=yes \
+    sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
   c_ok "Oh My Zsh installed in $OMZ_DST"
 else
   c_ok "Oh My Zsh is already installed in $OMZ_DST"
@@ -269,6 +272,42 @@ if [[ -d "$OMZ_DST/custom" && ! -L "$OMZ_DST/custom" ]]; then
   c_warn "Default Oh My Zsh custom/ folder moved to backup."
 fi
 link_item "$CONFIG_SRC/oh-my-zsh/custom" "$OMZ_DST/custom"
+
+# ────────────────────────────────────────────────────────────
+# 6d. Personal LaTeX package (juan.sty) in the user-level TeX tree
+#     TEXMFHOME is the personal tree TeX searches automatically (no sudo,
+#     no texhash), so pdflatex, latexmk, VimTeX and TeXShop all find
+#     \usepackage{juan} without extra configuration.
+#     Repo layout mirrors the tree: texmf/tex/latex/juan/juan.sty
+# ────────────────────────────────────────────────────────────
+# kpsewhich may not be on the PATH yet (shell opened before TeX was installed)
+KPSEWHICH="$(command -v kpsewhich || true)"
+if [[ -z "$KPSEWHICH" && -x /Library/TeX/texbin/kpsewhich ]]; then
+  KPSEWHICH="/Library/TeX/texbin/kpsewhich"
+fi
+
+# Ask TeX where the personal tree is; fall back to the MacTeX default
+TEXMFHOME_DIR=""
+if [[ -n "$KPSEWHICH" ]]; then
+  TEXMFHOME_DIR="$("$KPSEWHICH" -var-value TEXMFHOME 2>/dev/null || true)"
+fi
+TEXMFHOME_DIR="${TEXMFHOME_DIR:-$HOME/Library/texmf}"
+TEXMFHOME_DIR="${TEXMFHOME_DIR/#\~/$HOME}"
+
+# Symlink (like everything else here) so edits in the repo apply immediately.
+# link_item creates the missing folders and backs up anything already there.
+link_item "$DOTFILES_DIR/texmf/tex/latex/juan" "$TEXMFHOME_DIR/tex/latex/juan"
+
+if [[ -n "$KPSEWHICH" ]]; then
+  JUAN_STY="$("$KPSEWHICH" juan.sty 2>/dev/null || true)"
+  if [[ -n "$JUAN_STY" ]]; then
+    c_ok "TeX finds juan.sty at: $JUAN_STY"
+  else
+    c_warn "TeX does not find juan.sty yet. Check: kpsewhich -var-value TEXMFHOME"
+  fi
+else
+  c_info "No TeX distribution found yet: juan.sty will be picked up as soon as one is installed."
+fi
 
 # ────────────────────────────────────────────────────────────
 # 7. Third-party themes/frameworks not versioned (vendored)
@@ -316,21 +355,6 @@ else
 fi
 
 # ────────────────────────────────────────────────────────────
-# 9. Default shell -> zsh
-# ────────────────────────────────────────────────────────────
-ZSH_PATH="$(command -v zsh)"
-if [[ "$SHELL" != "$ZSH_PATH" ]]; then
-  c_info "Changing default shell to zsh ($ZSH_PATH)..."
-  if ! grep -qx "$ZSH_PATH" /etc/shells; then
-    echo "$ZSH_PATH" | sudo tee -a /etc/shells >/dev/null
-  fi
-  chsh -s "$ZSH_PATH"
-  c_ok "Default shell changed to zsh. Close and reopen the terminal for changes to take effect."
-else
-  c_ok "zsh is already the default shell."
-fi
-
-# ────────────────────────────────────────────────────────────
 # Final Summary
 # ────────────────────────────────────────────────────────────
 echo ""
@@ -339,6 +363,20 @@ if [[ -d "$BACKUP_DIR" ]]; then
   c_info "A backup of your previous configs was created at: $BACKUP_DIR"
 fi
 c_info "Open Alacritty and select the 'JuliaMono Nerd Font Mono' font in alacritty.toml if it is not already configured."
-c_info "ZDOTDIR points to $CONFIG_DST/zsh - open a NEW terminal (running 'source' is not enough) for ~/.zshenv to take effect."
 c_info "Verify inside .config/zsh/.zshrc that ZSH=\"$CONFIG_DST/oh-my-zsh\""
+
+# ────────────────────────────────────────────────────────────
+# 9. Load the new environment
+#    This script runs in a CHILD process, so it cannot change the PATH or the
+#    variables of the terminal that launched it. ~/.zshenv (ZDOTDIR, XDG_*),
+#    Homebrew's PATH, Oh My Zsh, the theme and the plugins are only read when
+#    a zsh process STARTS. So we replace this process with a fresh login zsh.
+# ────────────────────────────────────────────────────────────
+if [[ -t 0 && -t 1 ]]; then
+  c_info "Starting a fresh login zsh to load everything (type 'exit' to go back to the previous shell)..."
+  cleanup   # exec replaces this process: the EXIT trap would never run
+  exec /bin/zsh -l
+else
+  c_info "Run 'exec zsh -l' (or open a NEW terminal) to load ~/.zshenv, Homebrew's PATH and Oh My Zsh."
+fi
 

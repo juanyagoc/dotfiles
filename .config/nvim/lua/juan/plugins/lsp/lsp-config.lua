@@ -110,7 +110,6 @@ return {
                 end
 
                 -- Navegación con Fzf-Lua
-                map("<leader>gd", lsp_definitions, "LSP: Definición (fzf)")
                 map("<leader>gD", vim.lsp.buf.definition, "LSP: Definición")
                 map("<leader>gS", function() vim.cmd.vsplit(); vim.lsp.buf.definition() end, "LSP: Definición en split")
                 map("<leader>fd", lsp_definitions, "LSP: Definición (fzf)")
@@ -141,8 +140,9 @@ return {
             -- ----------------------------------------------------------------------
             vim.lsp.config("clangd", {
                 cmd = {
-                    "/opt/homebrew/opt/llvm/bin/clangd",
-                    "--query-driver=/opt/homebrew/bin/g++-16,/opt/homebrew/bin/gcc-16,/usr/local/bin/g++-16,/usr/local/bin/gcc-16",
+                    "/opt/homebrew/opt/llvm/bin/clangd", -- O simplemente "clangd" si usas el de Mason
+                    "--background-index",
+                    "--query-driver=/opt/homebrew/bin/gcc-16,/opt/homebrew/bin/g++-16",
                 },
             })
             vim.lsp.config("lua_ls", {

@@ -79,3 +79,34 @@ dotfiles/
 
 **Note on Oh My Zsh:** only `.config/oh-my-zsh/custom` is versioned in this repo. The framework itself, plus `zsh-autosuggestions`, `zsh-syntax-highlighting`, and Powerlevel10k, are installed fresh by `install.sh` and are gitignored — so `omz update` works normally.
 
+## Custom LaTeX package (`juan.sty`)
+
+My personal LaTeX style lives in this repo at `texmf/tex/latex/juan/juan.sty`.
+
+### Installed via `install.sh`
+
+The script symlinks that folder into your personal TeX tree (`TEXMFHOME`, which is `~/Library/texmf` on macOS with MacTeX). TeX searches it automatically, so `pdflatex`, `latexmk`, VimTeX and TeXShop find the package with no extra configuration and no `sudo`:
+
+```latex
+\usepackage{juan}
+```
+
+Check that TeX finds it:
+
+```bash
+kpsewhich juan.sty                 # path of the package
+kpsewhich -var-value TEXMFHOME     # where your personal tree is
+```
+
+Because it is a symlink, editing the file inside `~/dotfiles` takes effect immediately. The personal tree needs no `texhash`. The packages loaded by `juan.sty` must be installed in your TeX distribution (a full MacTeX includes them; with BasicTeX use `tlmgr install`).
+
+### Using it standalone (without the dotfiles)
+
+To compile on a machine without the dotfiles (Overleaf, a co-author's computer, arXiv), copy the file into the root of the LaTeX project, next to your main `.tex`:
+
+```bash
+cp ~/dotfiles/texmf/tex/latex/juan/juan.sty path/to/project/
+```
+
+`\usepackage{juan}` works the same way, because TeX looks in the current directory first. That also means a local copy overrides the global one, so refresh it when you update the original.
+

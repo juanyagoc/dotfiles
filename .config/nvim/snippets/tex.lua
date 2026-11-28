@@ -292,15 +292,15 @@ end
 local symbols = {
   -- relaciones
   { "<=", "\\leq" }, { ">=", "\\geq" }, { "!=", "\\neq" }, { "~~", "\\approx" },
-  { "<<", "\\ll" }, { ">>", "\\gg" }, { "eqv", "\\equiv" }, { ":=", "\\coloneqq" },
+  { "<<", "\\ll" }, { ">>", "\\gg" }, { "eqv", "\\equiv" }, { ":=", "\\coloneq" },
   { "||", "\\mid" }, { "+-", "\\pm" },
   -- implicaciones y flechas
   { "=>", "\\implies" }, { "=<", "\\impliedby" }, { "iff", "\\iff" },
-  { "->", "\\to" }, { "-->", "\\longrightarrow" }, { "|->", "\\mapsto" }, { "<->", "\\leftrightarrow" },
+  { "->", "\\to" }, { "-->", "\\longrightarrow" }, { "|->", "\\mapsto" }, { "<->", "\\leftrightarrow" }, {"upa", "\\uparrow"},
   -- operadores y puntos
-  { "xx", "\\times" }, { "**", "\\cdot" }, { "...", "\\dots" }, { "nab", "\\nabla" },
+  { "xx", "\\times" }, { "**", "\\cdot" }, { "...", "\\dots" }, { "nab", "\\nabla" }, {"comp", "\\comp"}, {"tensor", "\\otimes"},
   -- lógica y conjuntos
-  { "ooo", "\\infty" }, { "AA", "\\forall" }, { "EE", "\\exists" },
+  { "oo", "\\infty" }, { "AA", "\\forall" }, { "EE", "\\exists" },
   { "inn", "\\in" }, { "notin", "\\notin" }, { "cc", "\\subseteq" },
   { "Nn", "\\cap" }, { "uu", "\\cup" }, { "emp", "\\varnothing" }, { "setm", "\\setminus" },
 }
@@ -330,9 +330,9 @@ math_auto("tt", wrap("text"))
 --   2/  x/  \alpha/  x^2/  x_i/   -> \frac{...}{}
 --   x^{n}/  (a+b)/                -> \frac{...}{}
 math_auto("//", fmta("\\frac{<>}{<>}", { i(1), i(2) }))
-math_auto("([%w\\_%^]+)/", fmta("\\frac{<>}{<>}", { capture(1), i(1) }), pattern())
-math_auto("([%w\\]+[_%^]%b{})/", fmta("\\frac{<>}{<>}", { capture(1), i(1) }), pattern())
-math_auto("(%b())/", fmta("\\frac{<>}{<>}", {
+math_auto("([%w\\_%^]+)//", fmta("\\frac{<>}{<>}", { capture(1), i(1) }), pattern())
+math_auto("([%w\\]+[_%^]%b{})//", fmta("\\frac{<>}{<>}", { capture(1), i(1) }), pattern())
+math_auto("(%b())//", fmta("\\frac{<>}{<>}", {
   f(function(_, snip)
     return snip.captures[1]:sub(2, -2)
   end),
@@ -381,6 +381,7 @@ math_auto("part", fmta("\\frac{\\partial <>}{\\partial <>}", { i(1), i(2) }))
 math_auto("sq", fmta("\\sqrt{<>}<>", { d(1, get_visual), i(0) }))
 math_auto("set", fmta("\\{ <> \\mid <> \\}", { i(1, "x"), i(2) }))
 math_auto("U", fmta("\\underbrace{<>}_{<>}", { d(1, get_visual), i(0) }))
+math_auto("O", fmta("\\overbrace{<>}^{<>}",  { d(1, get_visual), i(0) }))
 
 -- { izquierda, derecha, espacio interior }
 local delimiters = {
